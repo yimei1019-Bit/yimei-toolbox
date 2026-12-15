@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>工作日程紀錄｜Yimei 工地手帳</title>
+  <meta name="theme-color" content="#2f3446" />
+  <meta name="author" content="Yimei" />
+  <meta name="copyright" content="© 2026 Yimei. All rights reserved." />
+  <script src="../js/guard.js"></script>
+  <link rel="manifest" href="../manifest.webmanifest" />
+  <link rel="icon" href="../icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="sch.css" />
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-in">
+      <a class="ib" href="../" title="回到首頁">‹ 首頁</a>
+      <h1>工作日程紀錄<small>每日上午・下午工作行程</small></h1>
+      <button class="ib" id="btnNew" type="button">＋ 新增</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card tools">
+      <input type="search" id="q" placeholder="搜尋：例如 C棟、排水管、查驗…" aria-label="搜尋紀錄" />
+      <div class="row">
+        <select id="month" aria-label="月份"></select>
+        <div class="seg" role="tablist" aria-label="檢視方式">
+          <button type="button" data-view="list" class="on">列表</button>
+          <button type="button" data-view="cal">月曆</button>
+        </div>
+      </div>
+      <div class="row">
+        <button type="button" class="btn" id="btnImport">📥 匯入 Excel</button>
+        <button type="button" class="btn" id="btnExport">📤 匯出 Excel</button>
+      </div>
+      <p class="hint" id="stat"></p>
+    </section>
+
+    <section id="view"></section>
+    <p class="foot">資料只存在這台裝置・匯出的 Excel 就是備份，也能再匯入回來</p>
+  </main>
+
+  <dialog id="dlg" class="dlg">
+    <form method="dialog" id="form">
+      <h2 id="dlgTitle">新增紀錄</h2>
+      <div class="grid2">
+        <label>日期<input type="date" name="date" required /></label>
+        <label>昨日刷卡狀態
+          <select name="card"><option>正常</option><option>異常</option><option>未刷卡</option><option>請假</option></select>
+        </label>
+      </div>
+      <label>上午工作行程<textarea name="am" rows="4" placeholder="1.汙水管放樣。"></textarea></label>
+      <label>下午工作行程<textarea name="pm" rows="4" placeholder="2.截水溝管路切管修改。"></textarea></label>
+      <details id="more">
+        <summary>其他欄位（參與人員、廠商、查驗…）</summary>
+        <label>共同參與人員<input name="people" /></label>
+        <label>參與廠商<input name="vendor" /></label>
+        <label>工作進度確認<textarea name="progress" rows="2"></textarea></label>
+        <label>備註說明<textarea name="note" rows="2"></textarea></label>
+        <label>事件標記<input name="event" /></label>
+        <label>重要排程（查驗）<input name="inspect" /></label>
+      </details>
+      <div class="dlg-act">
+        <button type="button" class="btn ghost" id="btnCopyPrev" title="把前一筆的上午、下午行程帶進來">⎘ 帶入前一筆</button>
+        <span class="sp"></span>
+        <button type="button" class="btn danger" id="btnDel">刪除</button>
+        <button type="button" class="btn ghost" id="btnCancel">取消</button>
+        <button type="submit" class="btn primary" id="btnSave">儲存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
+
+  <script src="sch-xlsx.js"></script>
+  <script src="sch.js"></script>
+</body>
+</html>
