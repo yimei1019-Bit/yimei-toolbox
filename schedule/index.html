@@ -18,11 +18,14 @@
     <div class="bar-in">
       <a class="ib" href="../" title="回到首頁">‹ 首頁</a>
       <h1>工作日程紀錄<small>每日上午・下午工作行程</small></h1>
-      <button class="ib" id="btnNew" type="button">＋ 新增</button>
+      <button class="ib" id="btnNew" type="button" title="新增其他日期的紀錄">＋ 補登</button>
     </div>
   </header>
 
   <main class="wrap">
+    <section class="card today-card" id="todayCard"></section>
+
+    <h2 class="sec">過去的紀錄</h2>
     <section class="card tools">
       <input type="search" id="q" placeholder="搜尋：例如 C棟、排水管、查驗…" aria-label="搜尋紀錄" />
       <div class="row">
@@ -32,36 +35,39 @@
           <button type="button" data-view="cal">月曆</button>
         </div>
       </div>
-      <div class="row">
-        <button type="button" class="btn" id="btnImport">📥 匯入 Excel</button>
-        <button type="button" class="btn" id="btnExport">📤 匯出 Excel</button>
-      </div>
       <p class="hint" id="stat"></p>
     </section>
 
     <section id="view"></section>
-    <p class="foot">資料只存在這台裝置・匯出的 Excel 就是備份，也能再匯入回來</p>
+
+    <h2 class="sec">Excel 匯入・匯出</h2>
+    <section class="card tools">
+      <div class="row">
+        <button type="button" class="btn" id="btnImport">📥 匯入 Excel</button>
+        <button type="button" class="btn" id="btnExport">📤 匯出 Excel</button>
+      </div>
+      <p class="hint">匯出的格式跟原本「工作表日程紀錄」一樣；匯出的檔案就是備份，也能再匯入回來</p>
+    </section>
+    <p class="foot">資料只存在這台裝置・換手機前記得先匯出 Excel</p>
   </main>
 
   <dialog id="dlg" class="dlg">
     <form method="dialog" id="form">
       <h2 id="dlgTitle">新增紀錄</h2>
-      <div class="grid2">
-        <label>日期<input type="date" name="date" required /></label>
-        <label>昨日刷卡狀態
-          <select name="card"><option>正常</option><option>異常</option><option>未刷卡</option><option>請假</option></select>
-        </label>
-      </div>
+      <label>日期<input type="date" name="date" required /></label>
       <label>上午工作行程<textarea name="am" rows="4" placeholder="1.汙水管放樣。"></textarea></label>
       <label>下午工作行程<textarea name="pm" rows="4" placeholder="2.截水溝管路切管修改。"></textarea></label>
       <details id="more">
-        <summary>其他欄位（參與人員、廠商、查驗…）</summary>
+        <summary>其他欄位（參與人員、廠商、查驗、刷卡…）</summary>
         <label>共同參與人員<input name="people" /></label>
         <label>參與廠商<input name="vendor" /></label>
         <label>工作進度確認<textarea name="progress" rows="2"></textarea></label>
         <label>備註說明<textarea name="note" rows="2"></textarea></label>
         <label>事件標記<input name="event" /></label>
         <label>重要排程（查驗）<input name="inspect" /></label>
+        <label>昨日刷卡狀態
+          <select name="card"><option>正常</option><option>異常</option><option>未刷卡</option><option>請假</option></select>
+        </label>
       </details>
       <div class="dlg-act">
         <button type="button" class="btn ghost" id="btnCopyPrev" title="把前一筆的上午、下午行程帶進來">⎘ 帶入前一筆</button>
@@ -71,6 +77,18 @@
         <button type="submit" class="btn primary" id="btnSave">儲存</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="see" class="dlg">
+    <div class="see">
+      <h2 id="seeTitle"></h2>
+      <div id="seeBody"></div>
+      <div class="dlg-act">
+        <span class="sp"></span>
+        <button type="button" class="btn ghost" id="seeClose">關閉</button>
+        <button type="button" class="btn primary" id="seeEdit">✎ 修改</button>
+      </div>
+    </div>
   </dialog>
 
   <div id="toast" role="status" aria-live="polite"></div>

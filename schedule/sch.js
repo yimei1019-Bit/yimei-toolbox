@@ -78,32 +78,69 @@
     fillMonths();
     const list = visibleDates();
     const total = sortedDates().length;
-    $('#stat').textContent = total ? `共 ${total} 天紀錄${list.length !== total ? `，目前顯示 ${list.length} 天` : ''}` : '還沒有紀錄，按「＋ 新增」或「匯入 Excel」開始';
+    $('#stat').textContent = total ? `共 ${total} 天紀錄${list.length !== total ? `，目前顯示 ${list.length} 天` : ''}・點一天可以看完整內容` : '還沒有紀錄';
+    renderToday();
     $('#btnExport').textContent = month === 'all' ? '📤 匯出 Excel' : `📤 匯出 ${+month.slice(5)} 月`;
     document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
     if (view === 'list') renderList(list); else renderCal();
   }
 
-  function renderList(list) {
-    const q = $('#q').value.trim();
-    if (!list.length) { $('#view').innerHTML = `<div class="card empty">${q ? '找不到符合的紀錄' : '這個月份沒有紀錄'}</div>`; return; }
-    $('#view').innerHTML = list.slice().reverse().map(date => {
+  // 一天的內容（列表、今天卡片、查看視窗共用）
+  function dayBody(date, q, full) {
       const d = db.days[date];
       const tags = [];
       if (d.sample) tags.push('<span class="tag">範例</span>');
       if (d.card && d.card !== '正常') tags.push(`<span class="tag bad">刷卡${h(d.card)}</span>`);
       if (d.event) tags.push(`<span class="tag ev">${mark(d.event, q)}</span>`);
       if (d.inspect) tags.push(`<span class="tag ins">查驗：${mark(d.inspect, q)}</span>`);
+      if (full && d.card && d.card === '正常') tags.push('<span class="tag">刷卡正常</span>');
       const extra = EXTRA.filter(([k]) => k !== 'event' && k !== 'inspect' && d[k])
         .map(([k, n]) => `<div class="ex"><b>${n}</b>${mark(d[k], q)}</div>`).join('');
-      return `<article class="card day${date === today ? ' today' : ''}" data-date="${date}" tabindex="0">
-        <header><span class="dt">${+date.slice(5, 7)}/${+date.slice(8)}<small>（${wd(date)}）${date.slice(0, 4)}</small></span>${tags.join('')}</header>
+      return `${tags.length ? `<div class="tags">${tags.join('')}</div>` : ''}
         <div class="half"><b>上午</b><p>${d.am ? mark(d.am, q) : '<span class="muted">—</span>'}</p></div>
         <div class="half"><b>下午</b><p>${d.pm ? mark(d.pm, q) : '<span class="muted">—</span>'}</p></div>
-        ${extra}
-      </article>`;
-    }).join('');
+        ${extra}`;
   }
+  const dayTitle = date => `${+date.slice(5, 7)}/${+date.slice(8)}<small>（${wd(date)}）${date.slice(0, 4)}</small>`;
+
+  function renderToday() {
+    const el = $('#todayCard');
+    const label = `今天 ${+today.slice(5, 7)}/${+today.slice(8)}（${wd(today)}）`;
+    if (db.days[today]) {
+      el.classList.remove('todo');
+      el.innerHTML = `<div class="tc-h"><span class="tc-t">${label}<small>現場做了什麼</small></span>
+        <button type="button" class="btn primary" data-act="edit-today">✎ 修改今天</button></div>${dayBody(today, '', false)}`;
+    } else {
+      const p = prevOf(today);
+      el.classList.add('todo');
+      el.innerHTML = `<div class="tc-t">${label}<small>現場做了什麼？</small></div>
+        <button type="button" class="big" data-act="new-today">＋ 記錄今天</button>
+        ${p ? `<button type="button" class="btn ghost" data-act="copy-today">⎘ 跟 ${+p.slice(5, 7)}/${+p.slice(8)} 一樣，帶入後再改</button>` : ''}`;
+    }
+  }
+
+  function renderList(list) {
+    const q = $('#q').value.trim();
+    if (!q) list = list.filter(d => d !== today); // 今天的已經在最上面的卡片
+    if (!list.length) { $('#view').innerHTML = `<div class="card empty">${q ? '找不到符合的紀錄' : '還沒有過去的紀錄'}</div>`; return; }
+    $('#view').innerHTML = list.slice().reverse().map(date => `<article class="card day${date === today ? ' today' : ''}" data-date="${date}" tabindex="0">
+        <header><span class="dt">${dayTitle(date)}</span><span class="more">查看 ›</span></header>
+        ${dayBody(date, q, false)}
+      </article>`).join('');
+  }
+
+  // ---------- 查看（只看，不改） ----------
+  const see = $('#see');
+  let seeing = null;
+  function openView(date) {
+    seeing = date;
+    $('#seeTitle').innerHTML = dayTitle(date);
+    $('#seeBody').innerHTML = dayBody(date, $('#q').value.trim(), true);
+    see.showModal();
+  }
+  $('#seeClose').onclick = () => see.close();
+  $('#seeEdit').onclick = () => { see.close(); openEdit(seeing, false); };
+  see.addEventListener('click', e => { if (e.target === see) see.close(); });
 
   function renderCal() {
     const [y, m] = calMonth.split('-').map(Number);
@@ -122,7 +159,7 @@
     $('#view').innerHTML = `<div class="card cal">
       <div class="cal-h"><button type="button" class="btn ghost" data-cal="-1">‹</button><b>${y} 年 ${m} 月</b><button type="button" class="btn ghost" data-cal="1">›</button></div>
       <div class="cal-g">${[...WD].map(w => `<div class="wh">${w}</div>`).join('')}${cells}</div>
-      <p class="hint">點日期可新增或修改；紫點＝有查驗排程</p></div>`;
+      <p class="hint">點有紀錄的日期可以查看；點空白日期可以補登；紫點＝有查驗排程</p></div>`;
   }
 
   // ---------- 編輯 ----------
@@ -133,8 +170,8 @@
     form.date.value = date;
     form.card.value = d.card || '正常';
     FIELDS.forEach(f => { form[f].value = d[f] || ''; });
-    $('#more').open = EXTRA.some(([k]) => d[k]);
-    $('#dlgTitle').textContent = isNew ? '新增紀錄' : `修改 ${slash(date)}（${wd(date)}）`;
+    $('#more').open = EXTRA.some(([k]) => d[k]) || (d.card && d.card !== '正常');
+    $('#dlgTitle').textContent = isNew ? (date === today ? '記錄今天' : '補登紀錄') : `修改 ${slash(date)}（${wd(date)}）`;
     $('#btnDel').hidden = isNew;
     dlg.showModal();
   }
@@ -276,7 +313,19 @@
   }
 
   // ---------- 事件 ----------
-  $('#btnNew').onclick = () => openEdit(today, !db.days[today]);
+  $('#btnNew').onclick = () => {
+    // 今天還沒記就記今天；記過了就補登前一個沒紀錄的上班日
+    let t = parseYmd(today);
+    while (db.days[ymd(t)] || (ymd(t) !== today && (t.getDay() === 0 || t.getDay() === 6))) t.setDate(t.getDate() - 1);
+    openEdit(ymd(t), true);
+  };
+  $('#todayCard').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'edit-today') openEdit(today, false);
+    if (b.dataset.act === 'new-today') openEdit(today, true);
+    if (b.dataset.act === 'copy-today') { openEdit(today, true); $('#btnCopyPrev').click(); }
+  });
   $('#btnExport').onclick = exportXlsx;
   $('#btnImport').onclick = () => $('#file').click();
   $('#file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); };
@@ -287,9 +336,9 @@
     const nav = e.target.closest('[data-cal]');
     if (nav) { const [y, m] = calMonth.split('-').map(Number); const t = new Date(y, m - 1 + +nav.dataset.cal, 1); calMonth = `${t.getFullYear()}-${pad(t.getMonth() + 1)}`; render(); return; }
     const el = e.target.closest('[data-date]');
-    if (el) openEdit(el.dataset.date, !db.days[el.dataset.date]);
+    if (el) { if (db.days[el.dataset.date]) openView(el.dataset.date); else openEdit(el.dataset.date, true); }
   });
-  $('#view').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('article[data-date]')) openEdit(e.target.dataset.date, false); });
+  $('#view').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('article[data-date]')) openView(e.target.dataset.date); });
 
   render();
 })();
