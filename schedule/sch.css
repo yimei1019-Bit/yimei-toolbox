@@ -122,3 +122,6 @@ mark { background: #ffe58a; color: inherit; border-radius: 3px; padding: 0 1px; 
 .see h2 small { font-size: 14px; font-weight: 400; color: var(--muted); }
 #seeBody { display: flex; flex-direction: column; gap: 10px; font-size: 16px; }
 @media (max-width: 480px) { #btnSave { order: -1; flex: 1 0 100%; padding: 13px; font-size: 17px; } }
+.remind { display: flex; flex-direction: column; gap: 8px; background: #fff6dc; border: 1px solid #ecd08a; font-size: 14px; }
+.remind b { font-size: 16px; }
+.dlg .same { align-self: flex-start; }

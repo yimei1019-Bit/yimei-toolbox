@@ -23,6 +23,7 @@
   </header>
 
   <main class="wrap">
+    <section class="card remind" id="remind" hidden></section>
     <section class="card today-card" id="todayCard"></section>
 
     <h2 class="sec">過去的紀錄</h2>
@@ -55,8 +56,10 @@
     <form method="dialog" id="form">
       <h2 id="dlgTitle">新增紀錄</h2>
       <label>日期<input type="date" name="date" required /></label>
-      <label>上午工作行程<textarea name="am" rows="4" placeholder="1.汙水管放樣。"></textarea></label>
-      <label>下午工作行程<textarea name="pm" rows="4" placeholder="2.截水溝管路切管修改。"></textarea></label>
+      <p class="hint">一行打一項，不用打編號，儲存時會自動排</p>
+      <label>上午工作行程<textarea name="am" rows="4" placeholder="汙水管放樣。"></textarea></label>
+      <button type="button" class="btn same" id="btnSame">↓ 下午同上午</button>
+      <label>下午工作行程<textarea name="pm" rows="4" placeholder="截水溝管路切管修改。"></textarea></label>
       <details id="more">
         <summary>其他欄位（參與人員、廠商、查驗、刷卡…）</summary>
         <label>共同參與人員<input name="people" /></label>

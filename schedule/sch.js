@@ -24,6 +24,12 @@
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
   if (!db || typeof db !== 'object' || !db.days) { db = { days: SAMPLE }; save(); }
   function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+  // 還沒匯出過的日期 → 第一次更動的時間（給備份提醒用）
+  if (!db.pending) {
+    db.pending = {};
+    Object.keys(db.days).forEach(k => { if (!db.days[k].sample) db.pending[k] = Date.now(); });
+    save();
+  }
   const sortedDates = () => Object.keys(db.days).sort();
 
   // ---------- 小工具 ----------
@@ -37,6 +43,34 @@
   function toast(msg) {
     const t = $('#toast'); t.textContent = msg; t.classList.add('show');
     clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  // ---------- 自動編號 ----------
+  const NUM = /^\s*(\d{1,2})\s*[.、．]\s*/;
+  const UNIT = /^\s*\d+\.\d+\s*(吋|英吋|"|mm|cm|m|米|公尺|公分|公厘|kg|噸|hp|kw|坪)/i;
+  const OFF = /^(今日|今天|本日|上午|下午)?(無|沒有?|未)[^\n]*(出工|施工|工班|人員)|^(休假|停工|放假|颱風假)/;
+  const toLines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
+  // 拿掉編號。stored＝已存的內容（編號連續就一定是編號）；
+  // 使用者剛打的內容，單獨一行「1.5吋管…」要當成尺寸，不能把 1. 拿掉
+  let shown = new Set();
+  function showLines(text) { const ls = stripNum(text, true); ls.forEach(l => shown.add(l)); return ls.join('\n'); }
+  function stripNum(text, stored) {
+    const ls = toLines(text);
+    const ns = ls.map(l => (l.match(NUM) || [])[1]);
+    const seq = ns.length > 0 && ns.every((n, i) => n && (i === 0 || +n === +ns[i - 1] + 1));
+    const sure = seq && (stored || ls.length > 1);
+    return ls.map(l => {
+      // 畫面帶進來時已經拿掉過編號的，不能再拿一次（例如「2、3F排水管」）
+      if (!stored && shown.has(l)) return l;
+      if (!sure && (UNIT.test(l) || /^\d+\s*、\s*\d/.test(l))) return l;
+      return l.replace(NUM, '') || l;
+    });
+  }
+  function numberDay(am, pm) {
+    let n = 0;
+    const go = ls => (ls.length === 1 && OFF.test(ls[0]) ? ls[0] : ls.map(l => `${++n}.${l}`).join('\n'));
+    const a = go(am);
+    return { am: a, pm: go(pm) };
   }
 
   // ---------- 畫面狀態 ----------
@@ -80,6 +114,7 @@
     const total = sortedDates().length;
     $('#stat').textContent = total ? `共 ${total} 天紀錄${list.length !== total ? `，目前顯示 ${list.length} 天` : ''}・點一天可以看完整內容` : '還沒有紀錄';
     renderToday();
+    renderRemind();
     $('#btnExport').textContent = month === 'all' ? '📤 匯出 Excel' : `📤 匯出 ${+month.slice(5)} 月`;
     document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
     if (view === 'list') renderList(list); else renderCal();
@@ -117,6 +152,19 @@
         <button type="button" class="big" data-act="new-today">＋ 記錄今天</button>
         ${p ? `<button type="button" class="btn ghost" data-act="copy-today">⎘ 跟 ${+p.slice(5, 7)}/${+p.slice(8)} 一樣，帶入後再改</button>` : ''}`;
     }
+  }
+
+  // ---------- 備份提醒：有紀錄超過 7 天沒匯出 ----------
+  const DAY = 864e5;
+  function renderRemind() {
+    const el = $('#remind'), ks = Object.keys(db.pending);
+    const old = ks.length ? Math.min(...ks.map(k => db.pending[k])) : Infinity;
+    el.hidden = !(Date.now() - old >= 7 * DAY && Date.now() >= (db.snooze || 0));
+    if (el.hidden) return;
+    el.innerHTML = `<b>💾 有 ${ks.length} 天的紀錄還沒備份</b>
+      <span>已經超過 7 天沒匯出了。手機壞掉或清除瀏覽器資料，紀錄就會不見。</span>
+      <div class="row"><button type="button" class="btn primary" data-act="backup">📤 現在匯出</button>
+      <button type="button" class="btn ghost" data-act="later">明天再提醒</button></div>`;
   }
 
   function renderList(list) {
@@ -170,6 +218,9 @@
     form.date.value = date;
     form.card.value = d.card || '正常';
     FIELDS.forEach(f => { form[f].value = d[f] || ''; });
+    shown = new Set();
+    form.am.value = showLines(d.am);
+    form.pm.value = showLines(d.pm);
     $('#more').open = EXTRA.some(([k]) => d[k]) || (d.card && d.card !== '正常');
     $('#dlgTitle').textContent = isNew ? (date === today ? '記錄今天' : '補登紀錄') : `修改 ${slash(date)}（${wd(date)}）`;
     $('#btnDel').hidden = isNew;
@@ -184,8 +235,11 @@
     if (date !== editing && db.days[date] && !confirm(`${slash(date)} 已經有紀錄了，要覆蓋嗎？`)) return;
     const rec = { card: form.card.value };
     FIELDS.forEach(f => { const v = form[f].value.replace(/\s+$/, ''); if (v) rec[f] = v; });
-    if (editing && editing !== date) delete db.days[editing];
+    const nd = numberDay(stripNum(form.am.value), stripNum(form.pm.value));
+    ['am', 'pm'].forEach(f => { if (nd[f]) rec[f] = nd[f]; else delete rec[f]; });
+    if (editing && editing !== date) { delete db.days[editing]; delete db.pending[editing]; }
     db.days[date] = rec;
+    db.pending[date] = db.pending[date] || Date.now();
     save(); dlg.close();
     if (month !== 'all' && !date.startsWith(month)) month = date.slice(0, 7);
     render(); toast('已儲存');
@@ -193,19 +247,27 @@
   $('#btnCancel').onclick = () => dlg.close();
   $('#btnDel').onclick = () => {
     if (!editing || !confirm(`確定刪除 ${slash(editing)} 的紀錄？`)) return;
-    delete db.days[editing]; save(); dlg.close(); render(); toast('已刪除');
+    delete db.days[editing]; delete db.pending[editing]; save(); dlg.close(); render(); toast('已刪除');
   };
   $('#btnCopyPrev').onclick = () => {
     const p = prevOf(form.date.value || today);
     if (!p) { toast('前面沒有紀錄可以帶入'); return; }
     if ((form.am.value || form.pm.value) && !confirm('上午、下午欄位會被換成前一筆的內容，確定？')) return;
-    form.am.value = db.days[p].am || ''; form.pm.value = db.days[p].pm || '';
+    form.am.value = showLines(db.days[p].am); form.pm.value = showLines(db.days[p].pm);
     toast(`已帶入 ${slash(p)} 的行程`);
   };
 
+  $('#btnSame').onclick = () => {
+    if (!form.am.value.trim()) { toast('上午還沒填'); return; }
+    if (form.pm.value.trim() && form.pm.value !== form.am.value && !confirm('下午已經有內容，要換成跟上午一樣嗎？')) return;
+    form.pm.value = form.am.value;
+    toast('下午已填成跟上午一樣');
+  };
+
   // ---------- 匯出 Excel（與原本工作表日程紀錄相同的版面：一天 9 列，08～16 時） ----------
-  function exportXlsx() {
-    const dates = sortedDates().filter(d => month === 'all' || d.startsWith(month));
+  function exportXlsx(all) {
+    const whole = all || month === 'all';
+    const dates = sortedDates().filter(d => whole || d.startsWith(month));
     if (!dates.length) { toast('沒有可以匯出的紀錄'); return; }
     const head = ['.', '時段', '數量', '行程種類', '工作項目內容', '共同參與人員', '參與廠商', '工作進度確認', '備註說明', '事件標記', '重要排程(查驗)'];
     const rows = [head.map(v => ({ v, s: 1 }))], merges = [], heights = { 0: 22 };
@@ -241,11 +303,13 @@
       if (lines > 3) for (let i = 1; i <= 7; i++) if (i !== 4) heights[r0 + i - 1] = Math.min(60, 15 + (lines - 3) * 5);
     });
     const blob = SchXlsx.build([{ name: dates[0].slice(0, 4), cols: [13, 6, 7, 16, 46, 14, 14, 16, 20, 12, 16], rows, merges, heights }]);
-    const name = month === 'all' ? `工作表日程紀錄_${dates[0].replace(/-/g, '')}-${dates[dates.length - 1].replace(/-/g, '')}.xlsx` : `工作表日程紀錄_${month.replace('-', '')}.xlsx`;
+    const name = whole ? `工作表日程紀錄_${dates[0].replace(/-/g, '')}-${dates[dates.length - 1].replace(/-/g, '')}.xlsx` : `工作表日程紀錄_${month.replace('-', '')}.xlsx`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    dates.forEach(d => { delete db.pending[d]; });
+    save(); renderRemind();
     toast(`已匯出 ${dates.length} 天`);
   }
 
@@ -307,7 +371,7 @@
     if (dup.length) msg += `\n其中 ${dup.length} 天這台裝置已經有了，會用 Excel 的內容覆蓋。`;
     if (!confirm(msg + '\n\n要匯入嗎？')) return;
     Object.keys(db.days).forEach(k => { if (db.days[k].sample) delete db.days[k]; }); // 匯入真資料後拿掉範例
-    keys.forEach(k => { db.days[k] = got[k]; });
+    keys.forEach(k => { db.days[k] = got[k]; delete db.pending[k]; }); // Excel 裡就有，不用提醒備份
     save(); month = 'all'; calMonth = keys[keys.length - 1].slice(0, 7); render();
     toast(`已匯入 ${keys.length} 天`);
   }
@@ -326,7 +390,17 @@
     if (b.dataset.act === 'new-today') openEdit(today, true);
     if (b.dataset.act === 'copy-today') { openEdit(today, true); $('#btnCopyPrev').click(); }
   });
-  $('#btnExport').onclick = exportXlsx;
+  $('#btnExport').onclick = () => exportXlsx(false);
+  $('#remind').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'backup') exportXlsx(true);
+    else { db.snooze = Date.now() + DAY; save(); renderRemind(); }
+  });
+  // 頁面放著過夜：回來時換成新的「今天」（正在填寫時不動）
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && ymd(new Date()) !== today && !dlg.open) location.reload();
+  });
   $('#btnImport').onclick = () => $('#file').click();
   $('#file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); };
   $('#q').oninput = () => render();
