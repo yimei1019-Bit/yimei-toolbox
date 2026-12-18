@@ -3,7 +3,7 @@
  * 第一次開啟時把所有檔案存到裝置，之後沒有網路也能開啟。
  * 修改網站後把 VERSION 改成新的值；版本變了手機會換新快取。
  */
-const VERSION = 'yimei-20261215c';
+const VERSION = 'yimei-20261216a';
 const CACHE = `selfcheck-offline-${VERSION}`;
 const FILES = [
   './',
@@ -41,6 +41,12 @@ const FILES = [
   'schedule/sch.css',
   'schedule/sch-xlsx.js',
   'schedule/sch.js',
+  'photos/',
+  'photos/index.html',
+  'photos/pho.css',
+  'photos/pho-tpl.js',
+  'photos/pho-xlsx.js',
+  'photos/pho.js',
   'js/site-lock.js',
   'icons/icon-192.png',
   'icons/icon-512.png',

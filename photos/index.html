@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>查驗照片紀錄表｜Yimei 工地手帳</title>
+  <meta name="theme-color" content="#2f3446" />
+  <meta name="author" content="Yimei" />
+  <meta name="copyright" content="© 2026 Yimei. All rights reserved." />
+  <script src="../js/guard.js"></script>
+  <link rel="manifest" href="../manifest.webmanifest" />
+  <link rel="icon" href="../icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="pho.css" />
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-in">
+      <a class="ib" href="../" id="back">‹ 首頁</a>
+      <h1>查驗照片紀錄表<small id="sub">拍照・選照片・產生 Excel</small></h1>
+    </div>
+  </header>
+
+  <main class="wrap" id="home" hidden>
+    <button type="button" class="big" id="btnNew">＋ 新增一次查驗</button>
+    <h2 class="sec">查驗紀錄</h2>
+    <div id="list"></div>
+    <p class="foot">照片和資料只存在這台裝置，產生的 Excel 記得存檔或傳出去</p>
+  </main>
+
+  <main class="wrap" id="edit" hidden>
+    <section class="card fields">
+      <label>工程名稱<input data-f="project" autocomplete="off" placeholder="會記住，下次不用再填" /></label>
+      <label>查驗品名<input data-f="name" autocomplete="off" placeholder="例如：廁所污廢水配管及試水查驗" /></label>
+      <div class="grid2">
+        <label>日期<input type="date" data-f="date" /></label>
+        <label>位置<input data-f="loc" autocomplete="off" placeholder="例如：1F 廁所" /></label>
+      </div>
+    </section>
+
+    <h2 class="sec">照片 <span id="count"></span></h2>
+    <section class="card fields">
+      <div class="shots">
+        <button type="button" class="big" id="btnCam">📷 拍照</button>
+        <button type="button" class="big alt" id="btnPick">🖼️ 選照片</button>
+      </div>
+      <p class="hint">選照片可以一次選很多張。在這裡拍的照片不一定會存進手機相簿，要留原圖請先用相機拍，再按「選照片」。</p>
+      <div id="pics"></div>
+    </section>
+
+    <h2 class="sec">查驗內容</h2>
+    <section class="card fields">
+      <div id="checks"></div>
+      <button type="button" class="btn" id="btnAddCheck">＋ 加一個項目</button>
+      <label class="chk"><input type="checkbox" data-f="timed" /> 有開始、結束時間（試水、試壓）</label>
+      <div class="grid2" id="times">
+        <label>開始<span class="now"><input type="time" data-f="start" /><button type="button" class="btn" data-now="start">現在</button></span></label>
+        <label>結束<span class="now"><input type="time" data-f="end" /><button type="button" class="btn" data-now="end">現在</button></span></label>
+      </div>
+      <p class="hint" id="dur" hidden></p>
+      <div class="grid2">
+        <label>抽驗結果
+          <select data-f="result"><option value="">先空白（印出來再填）</option><option value="○">○ 合格</option><option value="X">X 不合格</option></select>
+        </label>
+        <label>表單編號<input data-f="formNo" autocomplete="off" /></label>
+      </div>
+    </section>
+
+    <button type="button" class="big go" id="btnMake">產生 Excel</button>
+    <div class="row">
+      <button type="button" class="btn" id="btnDup">複製成新的查驗</button>
+      <button type="button" class="btn danger" id="btnDel">刪除這次查驗</button>
+    </div>
+  </main>
+
+  <dialog id="done" class="dlg">
+    <div class="see">
+      <h2>Excel 做好了</h2>
+      <p id="doneInfo"></p>
+      <button type="button" class="big" id="btnShare">傳到 LINE／其他 App</button>
+      <button type="button" class="big alt" id="btnSave">存到這台裝置</button>
+      <p class="hint" id="shareHint" hidden>這支手機的瀏覽器不能直接分享 Excel。先按「存到這台裝置」，再到 LINE 用「檔案」傳出去。</p>
+      <button type="button" class="btn ghost" id="btnClose">關閉</button>
+    </div>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="cam" accept="image/*" capture="environment" hidden />
+  <input type="file" id="pick" accept="image/*" multiple hidden />
+
+  <script src="pho-tpl.js"></script>
+  <script src="pho-xlsx.js"></script>
+  <script src="pho.js"></script>
+</body>
+</html>
